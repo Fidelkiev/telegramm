@@ -1,0 +1,23 @@
+{
+  "name": "tnc-chat-widget",
+  "version": "2.0.0",
+  "description": "Telegram Nexus Core 2.0 - Chat Widget Web Component",
+  "main": "dist/tnc-widget.js",
+  "types": "dist/types/index.d.ts",
+  "scripts": {
+    "build": "rollup -c",
+    "dev": "rollup -c -w",
+    "serve": "serve dist"
+  },
+  "devDependencies": {
+    "@rollup/plugin-commonjs": "^25.0.7",
+    "@rollup/plugin-node-resolve": "^15.2.3",
+    "@rollup/plugin-typescript": "^11.1.6",
+    "rollup": "^4.9.6",
+    "rollup-plugin-terser": "^7.0.2",
+    "serve": "^14.2.1",
+    "typescript": "^5.3.3"
+  },
+  "keywords": ["web-component", "chat", "telegram", "widget"],
+  "license": "MIT"
+}

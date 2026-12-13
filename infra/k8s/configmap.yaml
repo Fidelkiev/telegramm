@@ -1,0 +1,17 @@
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: tnc-config
+  namespace: tnc
+data:
+  ENV: "production"
+  LOG_LEVEL: "INFO"
+  DEFAULT_LLM_MODEL: "gpt-4o-mini"
+  EMBEDDING_MODEL: "sentence-transformers/all-MiniLM-L6-v2"
+  EMBEDDING_DIMENSION: "384"
+  RAG_TOP_K: "5"
+  RAG_SIMILARITY_THRESHOLD: "0.86"
+  SEMANTIC_CACHE_TTL_HOURS: "24"
+  TEMPORAL_NAMESPACE: "tnc"
+  METRICS_PORT: "9090"
+  CORS_ORIGINS: "https://admin.tnc.app,https://widget.tnc.app"

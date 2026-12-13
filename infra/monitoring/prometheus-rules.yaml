@@ -1,0 +1,56 @@
+apiVersion: monitoring.coreos.com/v1
+kind: PrometheusRule
+metadata:
+  name: tnc-alerts
+  namespace: tnc
+  labels:
+    app: tnc-backend
+    release: prometheus
+spec:
+  groups:
+    - name: tnc-backend
+      rules:
+        - alert: TNCBackendHighErrorRate
+          expr: rate(http_requests_total{status=~"5.."}[5m]) > 0.1
+          for: 5m
+          labels:
+            severity: warning
+          annotations:
+            summary: "High error rate in TNC backend"
+            description: "Error rate is above 10% for more than 5 minutes"
+        
+        - alert: TNCBackendHighLatency
+          expr: histogram_quantile(0.95, rate(http_request_duration_seconds_bucket[5m])) > 2
+          for: 5m
+          labels:
+            severity: warning
+          annotations:
+            summary: "High latency in TNC backend"
+            description: "p95 latency is above 2 seconds for more than 5 minutes"
+        
+        - alert: TNCBackendDown
+          expr: up{job="tnc-backend"} == 0
+          for: 1m
+          labels:
+            severity: critical
+          annotations:
+            summary: "TNC backend is down"
+            description: "No instances of TNC backend are responding"
+        
+        - alert: TNCRedisDisconnected
+          expr: tnc_redis_connected == 0
+          for: 2m
+          labels:
+            severity: warning
+          annotations:
+            summary: "Redis connection lost"
+            description: "TNC backend cannot connect to Redis"
+        
+        - alert: TNCLLMHighCost
+          expr: rate(tnc_llm_cost_usd_total[1h]) > 10
+          for: 5m
+          labels:
+            severity: warning
+          annotations:
+            summary: "High LLM API costs"
+            description: "LLM costs exceed $10/hour"

@@ -1,0 +1,77 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>TNC Chat Widget Demo</title>
+  <style>
+    body {
+      font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+      max-width: 800px;
+      margin: 0 auto;
+      padding: 40px 20px;
+      line-height: 1.6;
+    }
+    h1 { color: #0088cc; }
+    pre {
+      background: #f4f4f4;
+      padding: 16px;
+      border-radius: 8px;
+      overflow-x: auto;
+    }
+    .config-section {
+      margin: 20px 0;
+      padding: 20px;
+      background: #f9f9f9;
+      border-radius: 8px;
+    }
+  </style>
+</head>
+<body>
+  <h1>TNC Chat Widget Demo</h1>
+  <p>Виджет чата с Shadow DOM изоляцией для встраивания на любой сайт.</p>
+
+  <div class="config-section">
+    <h3>Использование:</h3>
+    <pre>&lt;!-- 1. Подключите скрипт --&gt;
+&lt;script src="https://cdn.tnc.app/tnc-widget.js"&gt;&lt;/script&gt;
+
+&lt;!-- 2. Добавьте виджет --&gt;
+&lt;tnc-chat-widget
+  bot-id="your-bot-id"
+  api-url="https://api.tnc.app"
+  position="bottom-right"
+  primary-color="#0088cc"
+  bot-name="Support Bot"
+  welcome-message="Привет! Чем помочь?"
+&gt;&lt;/tnc-chat-widget&gt;</pre>
+  </div>
+
+  <h3>JavaScript API:</h3>
+  <pre>// Получить виджет
+const widget = document.querySelector('tnc-chat-widget');
+
+// Открыть/закрыть
+widget.open();
+widget.close();
+
+// Изменить конфигурацию
+widget.setConfig({
+  botName: 'New Name',
+  welcomeMessage: 'Hello!'
+});</pre>
+
+  <!-- Demo Widget -->
+  <tnc-chat-widget
+    bot-id="demo-bot-123"
+    api-url="http://localhost:8000"
+    position="bottom-right"
+    primary-color="#0088cc"
+    bot-name="Demo Bot"
+    bot-avatar="🤖"
+    welcome-message="Привет! Это демо виджета TNC 2.0. Чем могу помочь?"
+  ></tnc-chat-widget>
+
+  <script src="../dist/tnc-widget.js"></script>
+</body>
+</html>

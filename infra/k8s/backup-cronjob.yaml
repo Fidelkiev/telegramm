@@ -1,0 +1,108 @@
+apiVersion: batch/v1
+kind: CronJob
+metadata:
+  name: tnc-postgres-backup
+  namespace: tnc
+spec:
+  schedule: "0 2 * * *"  # Daily at 2 AM
+  concurrencyPolicy: Forbid
+  successfulJobsHistoryLimit: 3
+  failedJobsHistoryLimit: 3
+  jobTemplate:
+    spec:
+      template:
+        spec:
+          restartPolicy: OnFailure
+          containers:
+          - name: backup
+            image: postgres:16-alpine
+            command:
+            - /bin/sh
+            - -c
+            - |
+              # Create backup
+              export PGPASSWORD=$DB_PASSWORD
+              pg_dump -h $DB_HOST -U $DB_USER $DB_NAME | gzip > /backup/tnc_$(date +%Y%m%d_%H%M%S).sql.gz
+              
+              # Cleanup old backups (keep last 7 days)
+              find /backup -name "tnc_*.sql.gz" -mtime +7 -delete
+              
+              # Upload to S3 if configured
+              if [ -n "$S3_BUCKET" ]; then
+                apk add --no-cache aws-cli
+                aws s3 sync /backup s3://$S3_BUCKET/backups/ --storage-class STANDARD_IA
+              fi
+            env:
+            - name: DB_HOST
+              value: "postgres.tnc.svc.cluster.local"
+            - name: DB_USER
+              value: "tnc"
+            - name: DB_NAME
+              value: "tnc"
+            - name: DB_PASSWORD
+              valueFrom:
+                secretKeyRef:
+                  name: tnc-secrets
+                  key: DB_PASSWORD
+            - name: S3_BUCKET
+              value: "tnc-backups"  # Change to your bucket
+            - name: AWS_ACCESS_KEY_ID
+              valueFrom:
+                secretKeyRef:
+                  name: tnc-secrets
+                  key: AWS_ACCESS_KEY_ID
+            - name: AWS_SECRET_ACCESS_KEY
+              valueFrom:
+                secretKeyRef:
+                  name: tnc-secrets
+                  key: AWS_SECRET_ACCESS_KEY
+            volumeMounts:
+            - name: backup
+              mountPath: /backup
+          volumes:
+          - name: backup
+            emptyDir: {}
+---
+apiVersion: batch/v1
+kind: CronJob
+metadata:
+  name: tnc-redis-backup
+  namespace: tnc
+spec:
+  schedule: "0 3 * * *"  # Daily at 3 AM
+  concurrencyPolicy: Forbid
+  jobTemplate:
+    spec:
+      template:
+        spec:
+          restartPolicy: OnFailure
+          containers:
+          - name: backup
+            image: redis:7-alpine
+            command:
+            - /bin/sh
+            - -c
+            - |
+              # Trigger BGSAVE and wait
+              redis-cli -h $REDIS_HOST BGSAVE
+              sleep 30
+              
+              # Copy RDB file
+              cp /data/dump.rdb /backup/redis_$(date +%Y%m%d_%H%M%S).rdb
+              
+              # Cleanup old backups
+              find /backup -name "redis_*.rdb" -mtime +3 -delete
+            env:
+            - name: REDIS_HOST
+              value: "redis.tnc.svc.cluster.local"
+            volumeMounts:
+            - name: backup
+              mountPath: /backup
+            - name: redis-data
+              mountPath: /data
+          volumes:
+          - name: backup
+            emptyDir: {}
+          - name: redis-data
+            persistentVolumeClaim:
+              claimName: redis-data

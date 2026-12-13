@@ -1,0 +1,174 @@
+.documents {
+  max-width: 800px;
+}
+
+.page-header {
+  margin-bottom: 24px;
+}
+
+.page-header h2 {
+  color: #333;
+}
+
+.upload-area {
+  background: white;
+  border: 2px dashed #e0e0e0;
+  border-radius: 12px;
+  padding: 60px 40px;
+  text-align: center;
+  transition: all 0.2s;
+  margin-bottom: 30px;
+}
+
+.upload-area.active {
+  border-color: #4fc3f7;
+  background: #f0f9ff;
+}
+
+.upload-content {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 12px;
+}
+
+.upload-icon {
+  width: 48px;
+  height: 48px;
+  fill: #999;
+}
+
+.upload-area p {
+  color: #666;
+  font-size: 16px;
+}
+
+.upload-area span {
+  color: #999;
+  font-size: 14px;
+}
+
+.file-input-label {
+  padding: 12px 24px;
+  background: #4fc3f7;
+  color: #1a1a2e;
+  border-radius: 8px;
+  cursor: pointer;
+  font-weight: 600;
+  transition: background 0.2s;
+}
+
+.file-input-label:hover {
+  background: #29b6f6;
+}
+
+.file-input-label input {
+  display: none;
+}
+
+.uploading-text {
+  color: #4fc3f7;
+  font-weight: 500;
+}
+
+.empty-state {
+  background: white;
+  padding: 40px;
+  border-radius: 12px;
+  text-align: center;
+  color: #666;
+}
+
+.documents-list {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.document-card {
+  background: white;
+  padding: 20px;
+  border-radius: 12px;
+  display: flex;
+  align-items: center;
+  gap: 16px;
+  box-shadow: 0 2px 8px rgba(0,0,0,0.1);
+}
+
+.document-icon {
+  width: 48px;
+  height: 48px;
+  background: #f5f5f5;
+  border-radius: 8px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.document-icon svg {
+  width: 24px;
+  height: 24px;
+  fill: #666;
+}
+
+.document-info {
+  flex: 1;
+}
+
+.document-info h4 {
+  margin-bottom: 8px;
+  color: #333;
+  font-weight: 500;
+}
+
+.document-meta {
+  display: flex;
+  gap: 16px;
+  font-size: 14px;
+  color: #666;
+}
+
+.status {
+  padding: 2px 8px;
+  border-radius: 4px;
+  font-size: 12px;
+  font-weight: 500;
+  text-transform: uppercase;
+}
+
+.status.indexed {
+  background: #4caf50;
+  color: white;
+}
+
+.status.processing {
+  background: #ff9800;
+  color: white;
+}
+
+.status.pending {
+  background: #e0e0e0;
+  color: #666;
+}
+
+.status.failed {
+  background: #f44336;
+  color: white;
+}
+
+.delete-btn {
+  width: 32px;
+  height: 32px;
+  border-radius: 50%;
+  border: none;
+  background: #f5f5f5;
+  color: #999;
+  font-size: 20px;
+  cursor: pointer;
+  transition: all 0.2s;
+}
+
+.delete-btn:hover {
+  background: #f44336;
+  color: white;
+}
