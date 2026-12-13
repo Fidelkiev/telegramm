@@ -47,7 +47,9 @@ async def verify_telegram_secret(
             detail="Missing X-Telegram-Bot-Api-Secret-Token header"
         )
 
-    if secret_token != settings.TELEGRAM_WEBHOOK_SECRET:
+    if not hmac.compare_digest(
+        secret_token.encode(), (settings.TELEGRAM_WEBHOOK_SECRET or "").encode()
+    ):
         logger.warning(
             "webhook.invalid_secret",
             provided=secret_token[:10] + "..." if secret_token else None
@@ -129,7 +131,7 @@ async def telegram_webhook(
         "message": update.message,
         "edited_message": update.edited_message,
         "callback_query": update.callback_query,
-        "received_at": str(asyncio.get_event_loop().time())
+        "received_at": str(asyncio.get_running_loop().time())
     }
 
     # 5. Публикация в Redis Stream
@@ -139,6 +141,9 @@ async def telegram_webhook(
             stream=stream_name,
             message=message_data
         )
+
+        # Регистрируем stream как активный, чтобы воркеры его читали
+        await redis.add_active_stream(bot.tenant_id)
 
         logger.info(
             "webhook.queued",

@@ -12,7 +12,7 @@ class Settings(BaseSettings):
 
     # App
     ENV: str = "development"
-    DEBUG: bool = True
+    DEBUG: bool = False
     LOG_LEVEL: str = "INFO"
 
     # Database
@@ -39,8 +39,8 @@ class Settings(BaseSettings):
     EMBEDDING_DIMENSION: int = 384
 
     # Security
-    SECRET_KEY: str = "dev-secret-key-change-in-production"
-    KMS_PROVIDER: str = "aws"  # aws, gcp, local
+    SECRET_KEY: str = "change-this-in-production-min-32-chars-long"
+    KMS_PROVIDER: str = "local"  # aws, gcp, local
     ENCRYPTION_KEY_ID: Optional[str] = None
 
     # Rate Limiting

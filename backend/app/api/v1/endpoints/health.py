@@ -19,10 +19,13 @@ async def health():
 @router.get("/db")
 async def health_db(db: AsyncSession = Depends(get_db)):
     """Проверка подключения к БД"""
+    from fastapi.responses import JSONResponse
+    from sqlalchemy import text
     try:
-        # Простой пинг БД
-        from sqlalchemy import text
-        result = await db.execute(text("SELECT 1"))
+        await db.execute(text("SELECT 1"))
         return {"status": "ok", "database": "connected"}
-    except Exception as e:
-        return {"status": "error", "database": str(e)}
+    except Exception:
+        return JSONResponse(
+            status_code=503,
+            content={"status": "error", "database": "disconnected"},
+        )

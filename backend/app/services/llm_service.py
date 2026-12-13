@@ -286,7 +286,11 @@ class LLMService:
         if settings.ANTHROPIC_API_KEY:
             self._providers["anthropic"] = AnthropicProvider()
 
-        self._default_provider = "openai" if "openai" in self._providers else None
+        self._default_provider = (
+            "openai" if "openai" in self._providers
+            else "anthropic" if "anthropic" in self._providers
+            else None
+        )
 
     @property
     def available_providers(self) -> list[str]:

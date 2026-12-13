@@ -73,7 +73,6 @@ Respond with ONLY the category name, nothing else."""
             ],
             temperature=0.0,  # Deterministic
             max_tokens=20,
-            model="gpt-4o-mini"  # Используем дешёвую модель
         )
 
         try:

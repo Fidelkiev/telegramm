@@ -2,14 +2,14 @@
 API endpoints для управления ботами
 """
 
-from typing import List
+from typing import List, Optional
 from uuid import UUID
 
 from fastapi import APIRouter, Depends, HTTPException, status
 from pydantic import BaseModel, Field
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from app.db.session import get_db
+from app.core.security import get_current_tenant_id, get_tenant_db
 from app.services.bot_service import bot_service
 
 router = APIRouter()
@@ -41,7 +41,8 @@ class BotDetailResponse(BotResponse):
 @router.post("/", response_model=BotResponse, status_code=status.HTTP_201_CREATED)
 async def create_bot(
     request: BotCreateRequest,
-    db: AsyncSession = Depends(get_db)
+    db: AsyncSession = Depends(get_tenant_db),
+    tenant_id: UUID = Depends(get_current_tenant_id),
 ):
     """
     Создание нового Telegram бота
@@ -49,9 +50,6 @@ async def create_bot(
     - Шифрует токен перед сохранением
     - Устанавливает webhook
     """
-    # TODO: Получить tenant_id из контекста аутентификации
-    tenant_id = UUID("11111111-1111-1111-1111-111111111111")  # Заглушка
-
     try:
         bot = await bot_service.create_bot(
             db=db,
@@ -76,12 +74,10 @@ async def create_bot(
 
 @router.get("/", response_model=List[BotResponse])
 async def list_bots(
-    db: AsyncSession = Depends(get_db)
+    db: AsyncSession = Depends(get_tenant_db),
+    tenant_id: UUID = Depends(get_current_tenant_id),
 ):
     """Список ботов текущего tenant"""
-    # TODO: Получить tenant_id из контекста аутентификации
-    tenant_id = UUID("11111111-1111-1111-1111-111111111111")  # Заглушка
-
     bots = await bot_service.list_bots(db, tenant_id)
 
     return [
@@ -99,7 +95,7 @@ async def list_bots(
 @router.get("/{bot_id}", response_model=BotDetailResponse)
 async def get_bot(
     bot_id: UUID,
-    db: AsyncSession = Depends(get_db)
+    db: AsyncSession = Depends(get_tenant_db)
 ):
     """Получение деталей бота"""
     from app.db.models import Bot
@@ -125,12 +121,10 @@ async def get_bot(
 async def update_bot(
     bot_id: UUID,
     request: BotUpdateRequest,
-    db: AsyncSession = Depends(get_db)
+    db: AsyncSession = Depends(get_tenant_db),
+    tenant_id: UUID = Depends(get_current_tenant_id),
 ):
     """Обновление настроек бота"""
-    # TODO: Получить tenant_id из контекста аутентификации
-    tenant_id = UUID("11111111-1111-1111-1111-111111111111")  # Заглушка
-
     update_data = {}
     if request.name:
         update_data["name"] = request.name
@@ -157,12 +151,10 @@ async def update_bot(
 @router.delete("/{bot_id}", status_code=status.HTTP_204_NO_CONTENT)
 async def delete_bot(
     bot_id: UUID,
-    db: AsyncSession = Depends(get_db)
+    db: AsyncSession = Depends(get_tenant_db),
+    tenant_id: UUID = Depends(get_current_tenant_id),
 ):
     """Деактивация бота (soft delete)"""
-    # TODO: Получить tenant_id из контекста аутентификации
-    tenant_id = UUID("11111111-1111-1111-1111-111111111111")  # Заглушка
-
     success = await bot_service.delete_bot(db, bot_id, tenant_id)
 
     if not success:
@@ -176,12 +168,10 @@ async def delete_bot(
 async def rotate_bot_token(
     bot_id: UUID,
     new_token: str,
-    db: AsyncSession = Depends(get_db)
+    db: AsyncSession = Depends(get_tenant_db),
+    tenant_id: UUID = Depends(get_current_tenant_id),
 ):
     """Ротация токена бота"""
-    # TODO: Получить tenant_id из контекста аутентификации
-    tenant_id = UUID("11111111-1111-1111-1111-111111111111")  # Заглушка
-
     try:
         bot = await bot_service.rotate_token(db, bot_id, tenant_id, new_token)
 

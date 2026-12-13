@@ -63,6 +63,31 @@ async def health_check():
 
 @app.get("/ready")
 async def readiness_check():
-    """Readiness probe - проверка подключения к БД и Redis"""
-    # TODO: добавить проверку подключения к БД и Redis
-    return {"status": "ready"}
+    """Readiness probe - проверка подключения к PostgreSQL и Redis"""
+    from fastapi.responses import JSONResponse
+    from sqlalchemy import text
+
+    from app.db.session import AsyncSessionLocal
+    from app.services.redis_service import redis_service
+
+    result = {"status": "ready", "database": "ok", "redis": "ok"}
+
+    # Проверка PostgreSQL
+    try:
+        async with AsyncSessionLocal() as session:
+            await session.execute(text("SELECT 1"))
+    except Exception:
+        result["database"] = "error"
+
+    # Проверка Redis
+    try:
+        await redis_service.connect()
+        await redis_service.client.ping()
+    except Exception:
+        result["redis"] = "error"
+
+    if result["database"] == "error" or result["redis"] == "error":
+        result["status"] = "not_ready"
+        return JSONResponse(status_code=503, content=result)
+
+    return result

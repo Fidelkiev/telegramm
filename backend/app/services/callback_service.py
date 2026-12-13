@@ -80,18 +80,18 @@ class CallbackService:
             return False
 
         feedback_type = parts[1]
-        # Пытаемся найти message_id из parts[2] если есть
+        # id сообщения бота передаётся в callback_data как parts[2]
         target_message_id = parts[2] if len(parts) > 2 else None
 
         score = 1 if feedback_type == "like" else -1
 
-        # Находим сообщение в БД по telegram_message_id
-        result = await db.execute(
-            select(Message).where(
-                Message.metadata["telegram_message_id"].as_string() == str(message_id)
-            )
-        )
-        message = result.scalar_one_or_none()
+        # Находим сообщение в БД по его id из callback_data
+        message = None
+        if target_message_id:
+            try:
+                message = await db.get(Message, UUID(target_message_id))
+            except ValueError:
+                message = None
 
         if not message:
             # Или создаём фидбэк без привязки к сообщению

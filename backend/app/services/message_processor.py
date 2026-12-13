@@ -54,10 +54,14 @@ class MessageProcessor:
                 # Подключаемся к Redis
                 await redis_service.connect()
 
-                # Читаем сообщения из всех tenant stream-ов
-                # В production нужен механизм обнаружения новых tenant-ов
+                # Читаем сообщения из всех активных tenant stream-ов
+                streams = await redis_service.get_active_streams()
+                if not streams:
+                    await asyncio.sleep(1)
+                    continue
+
                 messages = await redis_service.consume_messages(
-                    stream="messages:*",  # Pattern не поддерживается напрямую, нужен цикл по tenant-ам
+                    streams=streams,
                     group="tnc-processors",
                     consumer=consumer_name,
                     count=10,
@@ -135,6 +139,10 @@ class MessageProcessor:
                     db, bot_id, tenant_id, chat_telegram_id, username
                 )
 
+                # История диалога (до сохранения текущего сообщения,
+                # чтобы не дублировать текущий запрос в контексте)
+                chat_history = await self._get_chat_history(db, chat.id)
+
                 # 2. Сохраняем сообщение пользователя
                 user_message = Message(
                     id=uuid4(),
@@ -153,20 +161,22 @@ class MessageProcessor:
 
                 # 3. Классификация интента
                 intent = await intent_service.classify(text)
+                is_fallback = intent_service.should_fallback_to_operator(intent)
 
                 # 4. Определяем, нужен ли fallback на оператора
-                if intent_service.should_fallback_to_operator(intent):
+                if is_fallback:
                     await self._handle_operator_handoff(
                         db, bot_id, tenant_id, chat, text, intent
                     )
                     response_text = "I'm connecting you with a human operator. Please wait..."
+                    rag_response = None
                 else:
                     # 5. RAG запрос
                     rag_response = await rag_service.query(
                         query=text,
                         tenant_id=str(tenant_id),
                         db=db,
-                        chat_history=[{"role": "user", "content": text}]
+                        chat_history=chat_history
                     )
                     response_text = rag_response.answer
 
@@ -184,10 +194,23 @@ class MessageProcessor:
                     db.add(usage)
                     await db.commit()
 
-                # 7. Отправляем ответ через Telegram с inline keyboard
+                # 7. Создаём ответ бота заранее — его id нужен для callback_data кнопок
+                bot_message = Message(
+                    id=uuid4(),
+                    chat_id=chat.id,
+                    tenant_id=tenant_id,
+                    role="assistant",
+                    content=response_text,
+                    model=None if is_fallback else rag_response.model,
+                    intent_type=intent.intent.value,
+                    confidence=intent.confidence
+                )
+                db.add(bot_message)
+                await db.commit()
+
+                # 8. Отправляем ответ через Telegram с inline keyboard
                 reply_markup = None
-                if not intent_service.should_fallback_to_operator(intent):
-                    # Добавляем кнопки feedback и оператора
+                if not is_fallback:
                     reply_markup = {
                         "inline_keyboard": [
                             [
@@ -207,20 +230,6 @@ class MessageProcessor:
                     text=response_text,
                     reply_markup=reply_markup
                 )
-
-                # 8. Сохраняем ответ бота
-                bot_message = Message(
-                    id=uuid4(),
-                    chat_id=chat.id,
-                    tenant_id=tenant_id,
-                    role="assistant",
-                    content=response_text,
-                    model=rag_response.model if not intent_service.should_fallback_to_operator(intent) else None,
-                    intent_type=intent.intent.value,
-                    confidence=intent.confidence
-                )
-                db.add(bot_message)
-                await db.commit()
 
                 logger.info(
                     "message_processor.completed",
@@ -277,6 +286,27 @@ class MessageProcessor:
             )
 
         return chat
+
+    async def _get_chat_history(
+        self,
+        db: AsyncSession,
+        chat_id: UUID,
+        limit: int = 5
+    ) -> list[dict]:
+        """Последние N сообщений чата (старые → новые) для контекста LLM"""
+        from sqlalchemy import select
+
+        result = await db.execute(
+            select(Message)
+            .where(Message.chat_id == chat_id)
+            .order_by(Message.created_at.desc())
+            .limit(limit)
+        )
+        messages = result.scalars().all()
+        return [
+            {"role": m.role, "content": m.content}
+            for m in reversed(messages)
+        ]
 
     async def _handle_operator_handoff(
         self,

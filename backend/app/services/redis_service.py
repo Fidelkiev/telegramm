@@ -2,6 +2,7 @@
 Сервис для работы с Redis: кэш, очереди, rate limiting, идемпотентность
 """
 
+import hashlib
 import json
 from datetime import datetime
 from typing import Any, Optional
@@ -101,7 +102,8 @@ class RedisService:
 
     async def get_exact_cache(self, normalized_text: str, tenant_id: str) -> Optional[str]:
         """L1 кэш - exact match по нормализованному тексту"""
-        key = f"cache:exact:{tenant_id}:{hash(normalized_text) % 1000000}"
+        bucket = hashlib.sha256(normalized_text.encode()).hexdigest()[:8]
+        key = f"cache:exact:{tenant_id}:{bucket}"
         cached = await self.client.hget(key, normalized_text)
         return cached
 
@@ -113,7 +115,8 @@ class RedisService:
         ttl_hours: int = 24
     ):
         """Установка exact match кэша"""
-        key = f"cache:exact:{tenant_id}:{hash(normalized_text) % 1000000}"
+        bucket = hashlib.sha256(normalized_text.encode()).hexdigest()[:8]
+        key = f"cache:exact:{tenant_id}:{bucket}"
         await self.client.hset(key, normalized_text, response)
         await self.client.expire(key, ttl_hours * 3600)
 
@@ -135,6 +138,17 @@ class RedisService:
 
     # === Redis Streams ===
 
+    async def add_active_stream(self, tenant_id) -> None:
+        """Регистрирует активный stream тенанта, чтобы воркеры его читали"""
+        await self.client.sadd("active_tenant_streams", f"messages:{tenant_id}")
+
+    async def get_active_streams(self) -> list[str]:
+        """Возвращает список активных tenant stream-ов"""
+        try:
+            return list(await self.client.smembers("active_tenant_streams"))
+        except Exception:
+            return []
+
     async def publish_message(
         self,
         stream: str,
@@ -152,31 +166,33 @@ class RedisService:
 
     async def consume_messages(
         self,
-        stream: str,
+        streams: list[str],
         group: str,
         consumer: str,
         count: int = 10,
         block_ms: int = 5000
     ) -> list[tuple]:
-        """Чтение сообщений из Stream через Consumer Group"""
-        try:
-            # Создаём группу если не существует
+        """Чтение сообщений из переданных Stream-ов через Consumer Group"""
+        if not streams:
+            return []
+
+        # Создаём группу если не существует
+        for stream in streams:
             try:
                 await self.client.xgroup_create(stream, group, id="0", mkstream=True)
             except redis.ResponseError as e:
                 if "already exists" not in str(e):
                     raise
 
-            messages = await self.client.xreadgroup(
-                group,
-                consumer,
-                {stream: ">"},
-                count=count,
-                block=block_ms
-            )
-            return messages
-        except Exception:
-            return []
+        stream_map = {stream: ">" for stream in streams}
+        messages = await self.client.xreadgroup(
+            group,
+            consumer,
+            stream_map,
+            count=count,
+            block=block_ms
+        )
+        return messages if messages else []
 
     async def acknowledge_message(self, stream: str, group: str, message_id: str):
         """Подтверждение обработки сообщения"""

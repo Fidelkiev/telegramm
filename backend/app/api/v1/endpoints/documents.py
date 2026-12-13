@@ -9,7 +9,7 @@ from fastapi import APIRouter, Depends, File, HTTPException, UploadFile, status
 from pydantic import BaseModel
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from app.db.session import get_db
+from app.core.security import get_current_tenant_id, get_tenant_db
 from app.services.document_processing_service import document_processing_service
 from app.services.document_service import document_processor
 
@@ -42,14 +42,12 @@ class ChunkResponse(BaseModel):
 @router.post("/upload", response_model=DocumentUploadResponse, status_code=status.HTTP_201_CREATED)
 async def upload_document(
     file: UploadFile = File(...),
-    db: AsyncSession = Depends(get_db)
+    db: AsyncSession = Depends(get_tenant_db),
+    tenant_id: UUID = Depends(get_current_tenant_id),
 ):
     """
     Загрузка документа (PDF, TXT) для индексации в базу знаний
     """
-    # TODO: Получить tenant_id из контекста аутентификации
-    tenant_id = UUID("11111111-1111-1111-1111-111111111111")  # Заглушка
-
     # Читаем файл
     content = await file.read()
 
@@ -87,12 +85,10 @@ async def upload_document(
 
 @router.get("/", response_model=List[DocumentResponse])
 async def list_documents(
-    db: AsyncSession = Depends(get_db)
+    db: AsyncSession = Depends(get_tenant_db),
+    tenant_id: UUID = Depends(get_current_tenant_id),
 ):
     """Список документов текущего tenant"""
-    # TODO: Получить tenant_id из контекста аутентификации
-    tenant_id = UUID("11111111-1111-1111-1111-111111111111")  # Заглушка
-
     documents = await document_processing_service.list_documents(db, tenant_id)
 
     return [
@@ -111,12 +107,10 @@ async def list_documents(
 @router.get("/{document_id}/chunks", response_model=List[ChunkResponse])
 async def get_document_chunks(
     document_id: UUID,
-    db: AsyncSession = Depends(get_db)
+    db: AsyncSession = Depends(get_tenant_db),
+    tenant_id: UUID = Depends(get_current_tenant_id),
 ):
     """Получение чанков документа"""
-    # TODO: Получить tenant_id из контекста аутентификации
-    tenant_id = UUID("11111111-1111-1111-1111-111111111111")  # Заглушка
-
     chunks = await document_processing_service.get_document_chunks(
         db, document_id, tenant_id
     )
@@ -135,12 +129,10 @@ async def get_document_chunks(
 @router.delete("/{document_id}", status_code=status.HTTP_204_NO_CONTENT)
 async def delete_document(
     document_id: UUID,
-    db: AsyncSession = Depends(get_db)
+    db: AsyncSession = Depends(get_tenant_db),
+    tenant_id: UUID = Depends(get_current_tenant_id),
 ):
     """Удаление документа и всех его чанков"""
-    # TODO: Получить tenant_id из контекста аутентификации
-    tenant_id = UUID("11111111-1111-1111-1111-111111111111")  # Заглушка
-
     success = await document_processing_service.delete_document(
         db, document_id, tenant_id
     )

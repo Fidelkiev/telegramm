@@ -125,7 +125,6 @@ class BotService:
             payload = {
                 "chat_id": chat_id,
                 "text": text,
-                "parse_mode": "HTML"
             }
             if reply_markup:
                 payload["reply_markup"] = reply_markup
